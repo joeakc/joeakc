@@ -78,12 +78,12 @@ laptop, with no cloud and no bill.
  Ollama + Qwen 2.5 (self-hosted model)     Agent Substrate: agents sleep between
    PVC keeps the model, Service in front     requests and wake on any free worker pod
                    │                                 │
- ───────────────── k3s cluster (k3d), Cilium as the network ─────────────────────
+ ─────────────── k3s cluster (k3d), optionally Cilium as the network ───────────────
 ```
 
 - kagent 1.0 runs the agent; Agent Substrate suspends it after each turn and restores it on demand
-- The model runs in the cluster: Qwen 2.5 0.5B on CPU in the reproducible version, 3B on the
-  laptop's 4 GB GPU. Measured: about 0.4 tokens per second on CPU, answers in seconds on the GPU
+- The model runs in the cluster: Qwen 2.5 0.5B on CPU in the reproducible version, measured at
+  about 0.4 tokens per second; the 3B version fits in the laptop's 4 GB GPU (2.1 GB used)
 - Lessons written down: the agent's sandbox needs full service names (no DNS search domains),
   the model needs a volume to survive restarts, egress is denied unless allowed
 - Every step is scripted and documented so a person can rebuild it without AI assistance
