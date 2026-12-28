@@ -1,12 +1,13 @@
 # Joe Abi Khalil
 
-**DevOps / Platform engineer** · Kubernetes · Azure · Terraform · GitLab CI · Go
+**DevOps / Platform engineer** · Kubernetes · Azure · Terraform · GitLab CI · Go · AI agent infrastructure
 France · English and French · [LinkedIn](https://www.linkedin.com/in/joe-abi-khalil-a2a696b3)
 
 I run Kubernetes in production on Azure (AKS): about 10 applications on 5
 clusters, built with Terraform, deployed with Helm and GitLab CI, watched with
 Prometheus and Grafana. On my own time I build small, single-binary Go tools
-for the problems I meet in operations, and a playbook of the methods behind
+for the problems I meet in operations, a homelab to learn how AI agents and
+self-hosted models run on Kubernetes, and a playbook of the methods behind
 them.
 
 > This page shows the projects. Their source code is private for now; I'm
@@ -16,6 +17,11 @@ them.
 ```text
  operations problem                     tool I built
  ──────────────────                     ────────────
+ "can an AI agent fix things in my      opsgate     MCP approval gate: agents propose,
+  cluster without a human losing          humans approve, locked and audited
+  control?"
+ "what does it take to run agents       homelab     kagent + Agent Substrate + a self-hosted
+  and a model on Kubernetes myself?"                 model on k3s, on a laptop
  "four services are red, which one      healthmap   dependency-aware status page
   is actually broken?"
  "what runs on these servers, and       hostscan    read-only SSH inventory + weekly diff
@@ -28,6 +34,59 @@ them.
   Cyber Resilience Act asks for?"
  "how do I start a platform mission?"   devops-playbook  method + 60 runnable examples
 ```
+
+## opsgate: before an AI agent touches the cluster, a human says yes
+
+AI agents can now diagnose an incident and propose a fix. Letting them run it
+is the hard part. opsgate is an MCP server between agents and Kubernetes:
+agents read what they need and propose actions, a policy decides, a human
+approves, and only then does opsgate run the change.
+
+![Flow: an AI agent proposes a fix, a policy decides, a human approves, then Kubernetes runs it once, locked and audited](images/opsgate-flow.png)
+
+```text
+ AI agent ──MCP──► opsgate ──(its own service account)──► Kubernetes
+   read: overview, describe, logs (secrets redacted)
+   propose: restart · scale · rollback · delete a pod
+              ▼
+   policy: refuse / runs alone (staging) / needs N humans
+              ▼
+   human sees the plan (diff, blast radius, warnings) and approves with their own token
+              ▼
+   execute: re-check policy · hourly budget · lock the Deployment (Kubernetes Lease)
+            refuse if the object changed since the plan · cooldown · audit log
+```
+
+- Agents never hold Kubernetes credentials and have no tool to approve anything
+- A lock and cooldown per Deployment, so two agents cannot undo each other's fixes
+- Secrets never reach the agent; log lines are redacted and marked as untrusted text
+- Go, the official MCP SDK and client-go; stdio or HTTP with bearer tokens and TLS
+- End-to-end test on a throwaway k3d cluster: two agents in separate processes fix a
+  broken rollout through an approved rollback; 39 checks (locks, stale state, budget,
+  redaction, audit chain) pass
+- An independent security review found 7 must-fix issues; all are fixed and tested
+
+## Homelab: AI agents and a self-hosted model on Kubernetes
+
+To learn what running agents really takes, I built a small AI platform on my
+laptop, with no cloud and no bill.
+
+```text
+ kagent CLI ──► kagent (agent "helpdesk" defined in YAML)
+                   │ model calls                     │ agent runtime
+                   ▼                                 ▼
+ Ollama + Qwen 2.5 (self-hosted model)     Agent Substrate: agents sleep between
+   PVC keeps the model, Service in front     requests and wake on any free worker pod
+                   │                                 │
+ ───────────────── k3s cluster (k3d), Cilium as the network ─────────────────────
+```
+
+- kagent 1.0 runs the agent; Agent Substrate suspends it after each turn and restores it on demand
+- The model runs in the cluster: Qwen 2.5 0.5B on CPU in the reproducible version, 3B on the
+  laptop's 4 GB GPU. Measured: about 0.4 tokens per second on CPU, answers in seconds on the GPU
+- Lessons written down: the agent's sandbox needs full service names (no DNS search domains),
+  the model needs a volume to survive restarts, egress is denied unless allowed
+- Every step is scripted and documented so a person can rebuild it without AI assistance
 
 ## healthmap: which service is broken, and which is only impacted
 
