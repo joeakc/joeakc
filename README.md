@@ -1,7 +1,8 @@
 # Joe Abi Khalil
 
 **DevOps / Platform engineer** · Kubernetes · Azure · Terraform · GitLab CI · Go · AI agent infrastructure
-France · English and French · [LinkedIn](https://www.linkedin.com/in/joe-abi-khalil-a2a696b3)
+
+📍 France · English and French · [LinkedIn](https://www.linkedin.com/in/joe-abi-khalil-a2a696b3)
 
 I run Kubernetes in production on Azure (AKS): about 10 applications on 5
 clusters, built with Terraform, deployed with Helm and GitLab CI, watched with
