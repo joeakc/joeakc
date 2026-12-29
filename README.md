@@ -43,7 +43,7 @@ is the hard part. opsgate is an MCP server between agents and Kubernetes:
 agents read what they need and propose actions, a policy decides, a human
 approves, and only then does opsgate run the change.
 
-![Flow: an AI agent proposes a fix, a policy decides, a human approves, then Kubernetes runs it once, locked and audited](images/opsgate-flow.png)
+![Terminal: an agent proposes scaling to 3 replicas, a human approves, it runs; an unapproved proposal is refused; a request for 10 replicas is denied; the audit log is intact](images/opsgate-terminal.png)
 
 ```text
  AI agent ──MCP──► opsgate ──(its own service account)──► Kubernetes
@@ -73,7 +73,7 @@ To learn what running agents in production really takes, I built a small AI
 platform on my homelab: one k3s cluster, one small GPU, and opsgate in front of
 the cluster. Tested end to end on 29 December 2026.
 
-![Diagram: kagent and Agent Substrate in one k3s cluster, a self-hosted Qwen 2.5 3B model on the host GPU, opsgate between the agent and the Kubernetes API, a human approval](images/homelab-agents.png)
+![Sketch: a kagent agent in a k3s cluster proposes fixes over MCP to opsgate; a human approves; only opsgate can reach the Kubernetes API; the agent has no Kubernetes token; the model runs on the host GPU](images/homelab-sketch.png)
 
 ```text
  me ──► agent "sre" (kagent) ── "web has 1 replica, propose scaling it to 3"
