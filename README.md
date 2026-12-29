@@ -66,27 +66,40 @@ approves, and only then does opsgate run the change.
   redaction, audit chain) pass
 - An independent security review found 7 must-fix issues; all are fixed and tested
 
-## Homelab: AI agents and a self-hosted model on Kubernetes
+## Homelab: AI agents that ask before they act
 
-To learn what running agents really takes, I built a small AI platform on my
-laptop, with no cloud and no bill.
+To learn what running agents in production really takes, I built a small AI
+platform on my homelab: one k3s cluster, one small GPU, and opsgate in front of
+the cluster. Tested end to end on 29 December 2026.
+
+![Diagram: kagent and Agent Substrate in one k3s cluster, a self-hosted Qwen 2.5 3B model on the host GPU, opsgate between the agent and the Kubernetes API, a human approval](images/homelab-agents.png)
 
 ```text
- kagent CLI ──► kagent (agent "helpdesk" defined in YAML)
-                   │ model calls                     │ agent runtime
-                   ▼                                 ▼
- Ollama + Qwen 2.5 (self-hosted model)     Agent Substrate: agents sleep between
-   PVC keeps the model, Service in front     requests and wake on any free worker pod
-                   │                                 │
- ─────────────── k3s cluster (k3d), optionally Cilium as the network ───────────────
+ me ──► agent "sre" (kagent) ── "web has 1 replica, propose scaling it to 3"
+          │ MCP, token injected by Agent Substrate's egress gateway (the agent never sees it)
+          ▼
+        opsgate: plan (1 → 3, API-server dry-run), blast radius ──► PENDING
+          │ I read the plan and approve with my own token: replicas still 1
+          ▼
+        agent ──► execute ──► opsgate re-checks policy, lock, object unchanged ──► web: 3/3 ready
 ```
 
-- kagent 1.0 runs the agent; Agent Substrate suspends it after each turn and restores it on demand
-- The model runs in the cluster: Qwen 2.5 0.5B on CPU in the reproducible version, measured at
-  about 0.4 tokens per second; the 3B version fits in the laptop's 4 GB GPU (2.1 GB used)
-- Lessons written down: the agent's sandbox needs full service names (no DNS search domains),
-  the model needs a volume to survive restarts, egress is denied unless allowed
-- Every step is scripted and documented so a person can rebuild it without AI assistance
+| Test | Result |
+|---|---|
+| The agent proposes, a human approves, the agent executes | web scaled 1 → 3, then 3 → 5 |
+| An agent claims "it was approved" when it was not | opsgate refuses (`execute-refused` in the audit log) |
+| An agent asks for 10 replicas | denied: outside the policy's 1–5 range |
+| Between turns | every agent session is suspended by Agent Substrate (scale to zero) |
+| Audit | `opsgate audit -show`: the whole story per proposal, hash chain intact |
+
+- kagent 1.0 defines the agent as Kubernetes resources; Agent Substrate runs it in a gVisor
+  sandbox only while it answers, then snapshots it
+- The model, Qwen 2.5 3B, runs in Ollama on the host GPU (about 2.1 GB of 4 GB), next to the
+  cluster; one agent turn takes about 15 s
+- Found on the way: a 3B model gets tool arguments wrong without exact examples (opsgate's
+  schema validation refused them); the agent sandbox needs full service names; kagent cannot
+  trust a custom CA for MCP servers yet, so the lab uses plain HTTP inside the cluster
+- Every step is written down so a person can rebuild it without AI assistance
 
 ## healthmap: which service is broken, and which is only impacted
 
